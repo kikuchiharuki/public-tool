@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カスタマイズケース</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:"Hiragino Kaku Gothic ProN",sans-serif;margin:0;display:flex;height:100vh;background:#1d1d1f;color:#eee;font-size:13px}
+  #panel{width:300px;padding:12px 14px;overflow-y:auto;background:#2a2a2d;flex-shrink:0}
+  h2{font-size:13px;margin:14px 0 6px;color:#7fd0a0}
+  h2:first-child{margin-top:0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+  .grid label{display:flex;flex-direction:column;font-size:11px;color:#aaa;gap:2px}
+  input[type=number],select{width:100%;font-size:13px;padding:4px 6px;background:#18181a;color:#eee;border:1px solid #555;border-radius:4px}
+  .chk{flex-direction:row!important;align-items:center;gap:6px!important;font-size:12px!important;color:#ddd!important}
+  button{background:#3a3a3e;color:#eee;border:1px solid #555;border-radius:4px;padding:5px 8px;font-size:12px;cursor:pointer}
+  button:hover{background:#4a4a50}
+  button:disabled{opacity:.4;cursor:default}
+  .bar{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  #list div{padding:4px 6px;border-radius:4px;cursor:pointer;display:flex;gap:8px}
+  #list div:hover{background:#333}
+  #list div.sel{background:#1d2b22;outline:1px solid #2a8a55}
+  #list b{width:18px;color:#7fd0a0}
+  #warn{margin-top:10px;font-size:12px;line-height:1.6}
+  #warn .r{color:#ff7a6b}#warn .y{color:#e8c25a}#warn .ok{color:#7fd0a0}
+  #dl{width:100%;margin-top:10px;background:#2a8a55;border:none;color:#fff;font-weight:bold;padding:10px;font-size:14px}
+  #dl:hover{background:#33a866}
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  #top{flex:1;min-height:0;background:#202023}
+  #top svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+  #view{height:38%;position:relative;border-top:1px solid #333}
+  #info{position:absolute;left:10px;bottom:8px;font-size:11px;color:#999}
+</style>
+</head>
+<body>
+<div id="panel">
+  <h2>外形</h2>
+  <div class="grid">
+    <label>幅 X<input type="number" id="bw" step="0.5" min="5"></label>
+    <label>奥行 Y<input type="number" id="bd" step="0.5" min="5"></label>
+    <label>高さ Z<input type="number" id="bh" step="0.5" min="1"></label>
+    <label>角R<input type="number" id="br" step="0.5" min="0"></label>
+    <label>すきま（片側）<input type="number" id="clear" step="0.05" min="0" max="2"></label>
+  </div>
+
+  <h2>穴</h2>
+  <div class="bar">
+    <button id="add">追加</button><button id="dup">複製</button><button id="del">削除</button><button id="rot">90°回転</button>
+  </div>
+  <div id="list"></div>
+
+  <div id="edit">
+    <h2 id="editTitle"></h2>
+    <div class="grid">
+      <label>形<select id="shape"></select></label>
+      <label data-f="n">辺の数<input type="number" id="n" min="3" max="12" step="1"></label>
+      <label data-f="size"><span id="sizeLbl">直径</span><input type="number" id="size" step="0.1" min="0.5"></label>
+      <label data-f="stretch">伸ばし方<select id="stretch"><option value="none">なし</option><option value="scale">拡大</option><option value="slot">長穴</option></select></label>
+      <label data-f="len">長さ<input type="number" id="len" step="0.5" min="0.5"></label>
+      <label data-f="w">幅<input type="number" id="w" step="0.1" min="0.5"></label>
+      <label data-f="d">奥行<input type="number" id="d" step="0.1" min="0.5"></label>
+      <label data-f="r">角R<input type="number" id="r" step="0.5" min="0"></label>
+      <label>深さ<input type="number" id="depth" step="0.5" min="0.2"></label>
+      <label class="chk"><input type="checkbox" id="through">貫通</label>
+      <label>X<input type="number" id="x" step="0.5"></label>
+      <label>Y<input type="number" id="y" step="0.5"></label>
+    </div>
+  </div>
+
+  <h2>並べる</h2>
+  <div class="bar">
+    <button id="alignX" title="選んだ穴の中心を縦一列に">縦一列</button>
+    <button id="alignY" title="選んだ穴の中心を横一列に">横一列</button>
+    <button id="distX">左右を等間隔</button>
+    <button id="distY">前後を等間隔</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="walls" checked>壁との間も等しく</label>
+
+  <div id="warn"></div>
+  <button id="dl">STL出力</button>
+  <div class="bar">
+    <button id="save">設定を保存</button><button id="loadBtn">設定を開く</button>
+    <input type="file" id="load" accept=".json" hidden>
+  </div>
+</div>
+<div id="main">
+  <div id="top"><svg id="svg"></svg></div>
+  <div id="view"><div id="info"></div></div>
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "manifold-3d":"https://unpkg.com/manifold-3d@2.5.1/manifold.js"
+}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import Module from "manifold-3d";
+const wasm=await Module(); wasm.setup();
+const {Manifold, CrossSection}=wasm;
+
+// ==CORE BEGIN==
+// 形の表。新しい形はここに1行足す（outline: すきま込みの輪郭点列, 原点中心・回転前）
+const SHAPES={
+  circle:{label:"円",    fields:["size","stretch","len"], outline:(h,c)=>stretch(ngon(0,h.size+2*c),h,c)},
+  poly:  {label:"多角形", fields:["n","size","stretch","len"], outline:(h,c)=>stretch(ngon(h.n,h.size+2*c),h,c)},
+  rect:  {label:"四角",  fields:["w","d","r"], outline:(h,c)=>roundRect(h.w+2*c,h.d+2*c,h.r>0?h.r+c:0)},
+};
+// 正n角形（n=0は円）。size=内接円の直径（偶数なら対辺）。上辺が水平（サポート不要の向き）
+function ngon(n,size){
+  const seg=n||64, a=size/2, R=a/Math.cos(Math.PI/seg), p=[]; // 円も外接多角形にして穴が小さくならないように
+  for(let k=0;k<seg;k++){const t=Math.PI/2+Math.PI/seg+k*2*Math.PI/seg; p.push([R*Math.cos(t),R*Math.sin(t)]);}
+  return p;
+}
+// 伸ばし方: scale=X方向に拡大 / slot=左右に割って直線を挟む（半径は変わらない）。len=すきま前の全長
+function stretch(p,h,c){
+  if(!h.stretch||h.stretch==="none") return p;
+  const w0=Math.max(...p.map(q=>q[0]))-Math.min(...p.map(q=>q[0])), L=h.len+2*c;
+  if(!(L>w0+1e-6)) return p;
+  if(h.stretch==="scale") return p.map(([x,y])=>[x*L/w0,y]);
+  const s=(L-w0)/2, out=[];
+  p.forEach(([x,y],i)=>{
+    if(Math.abs(x)<1e-9){ // 割る線上の頂点は両側に複製（奇数角）
+      const px=p[(i-1+p.length)%p.length][0];
+      px>0?out.push([s,y],[-s,y]):out.push([-s,y],[s,y]);
+    }else out.push([x+(x>0?s:-s),y]);
+  });
+  return out;
+}
+function roundRect(w,d,r){
+  r=Math.min(r,Math.min(w,d)/2*0.999);
+  if(!(r>0)) return [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
+  const p=[], seg=12;
+  [[w/2-r,-d/2+r,-90],[w/2-r,d/2-r,0],[-w/2+r,d/2-r,90],[-w/2+r,-d/2+r,180]].forEach(([cx,cy,a0])=>{
+    for(let k=0;k<=seg;k++){const t=(a0+90*k/seg)*Math.PI/180; p.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]);}
+  });
+  return p;
+}
+// 箱の中での輪郭（回転・移動後）
+function holePts(h,c){
+  const t=(h.rot||0)*Math.PI/180, cs=Math.cos(t), sn=Math.sin(t);
+  return SHAPES[h.shape].outline(h,c).map(([x,y])=>[h.x+x*cs-y*sn, h.y+x*sn+y*cs]);
+}
+function bounds(pts){
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  return {x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+}
+// 等間隔: 軸方向に重なる穴は同じ列として一緒に動かす。walls=壁との間も同じにする（外形固定で余りを均等割り）
+function distribute(S,ids,axis,walls){
+  const k=axis==="x"?["x0","x1"]:["y0","y1"], half=(axis==="x"?S.box.w:S.box.d)/2;
+  const it=ids.map(i=>({i,b:bounds(holePts(S.holes[i],S.clear))})).sort((a,b)=>a.b[k[0]]-b.b[k[0]]);
+  const g=[];
+  for(const e of it){const last=g[g.length-1];
+    if(last&&e.b[k[0]]<last.hi-1e-6){last.m.push(e.i);last.hi=Math.max(last.hi,e.b[k[1]]);}
+    else g.push({m:[e.i],lo:e.b[k[0]],hi:e.b[k[1]]});}
+  if(g.length<(walls?1:3)) return false;
+  const lo=walls?-half:g[0].lo, hi=walls?half:g[g.length-1].hi;
+  const gap=(hi-lo-g.reduce((s,e)=>s+e.hi-e.lo,0))/(g.length+(walls?1:-1));
+  let pos=lo+(walls?gap:0);
+  for(const e of g){const dv=pos-e.lo; for(const i of e.m) S.holes[i][axis]+=dv; pos+=e.hi-e.lo+gap;}
+  return true;
+}
+function buildCase(S){
+  const bin=[], K=o=>(bin.push(o),o), {w,d,h,r}=S.box, warn=[];
+  const boxCS=K(new CrossSection([roundRect(w,d,r)]));
+  const body=K(boxCS.extrude(h));
+  const css=S.holes.map(o=>{const p=holePts(o,S.clear), cs=K(new CrossSection([p]));
+    if(!(cs.area()>0)) throw new Error("輪郭の向きが逆: "+o.shape); return cs;});
+  const cuts=S.holes.map((o,i)=>{
+    const z0=o.through?-0.5:h-o.depth;
+    if(!o.through&&h-o.depth<0.8) warn.push(["r",`穴${i+1}: 底が${(h-o.depth).toFixed(1)}mm（0.8未満）`]);
+    return K(K(css[i].extrude(h+0.5-z0)).translate([0,0,z0]));
+  });
+  const over=(a,b,da,db)=>K(K(a.offset(da,"Round")).intersect(K(b.offset(db,"Round")))).area()>0.01;
+  const out=(a,dd)=>K(K(a.offset(dd,"Round")).subtract(boxCS)).area()>0.01;
+  css.forEach((a,i)=>{
+    if(out(a,0.8)) warn.push(["r",`穴${i+1}: 外周の縁が0.8mm未満`]);
+    else if(out(a,3.5)) warn.push(["y",`穴${i+1}: 外周の縁が3.5mm未満`]);
+    for(let j=i+1;j<css.length;j++){
+      if(over(a,css[j],0.4,0.4)) warn.push(["r",`穴${i+1}と穴${j+1}: 間が0.8mm未満`]);
+      else if(over(a,css[j],1,1)) warn.push(["y",`穴${i+1}と穴${j+1}: 間が2mm未満`]);
+    }
+  });
+  const m=cuts.length?body.subtract(K(Manifold.union(cuts))):body.translate([0,0,0]);
+  const parts=m.decompose(); const pieces=parts.length; parts.forEach(q=>q.delete());
+  if(m.isEmpty()) warn.push(["r","形が空です"]);
+  else if(pieces!==1) warn.push(["r",`${pieces}個に分かれています`]);
+  const vol=m.getProperties().volume;
+  bin.forEach(o=>o.delete());
+  return {m,warn,vol,pieces};
+}
+// ==CORE END==
+
+// ---- 状態 ----
+const DEF={v:1,box:{w:120,d:64,h:40,r:3},clear:0.4,holes:[
+  {shape:"circle",size:12,stretch:"none",len:24,depth:30,x:-36,y:0,rot:0},
+  {shape:"poly",n:6,size:10,stretch:"none",len:20,depth:30,x:-8,y:0,rot:0},
+  {shape:"circle",size:10,stretch:"slot",len:30,depth:30,x:30,y:0,rot:0},
+]};
+const NEW_HOLE={shape:"circle",n:6,size:10,stretch:"none",len:20,w:20,d:10,r:2,depth:20,through:false,x:0,y:0,rot:0};
+const KEY="customCase.v1";
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S||S.v!==1) S=structuredClone(DEF);
+S.holes=S.holes.map(h=>({...NEW_HOLE,...h}));
+let sel=new Set(S.holes.length?[0]:[]);
+const $=id=>document.getElementById(id);
+const cur=()=>sel.size===1?S.holes[[...sel][0]]:null;
+
+for(const [k,v] of Object.entries(SHAPES)) $("shape").add(new Option(v.label,k));
+
+function changed(redraw3d=true){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+  drawTop(); drawList(); fillEdit(); if(redraw3d) schedule();
+}
+// ---- 外形の入力 ----
+[["bw","w"],["bd","d"],["bh","h"],["br","r"]].forEach(([id,k])=>{
+  $(id).value=S.box[k]; $(id).oninput=()=>{const v=+$(id).value; if(v>=0){S.box[k]=v;changed();}};
+});
+$("clear").value=S.clear; $("clear").oninput=()=>{const v=+$("clear").value; if(v>=0){S.clear=v;changed();}};
+
+// ---- 穴の一覧と編集 ----
+function desc(h){
+  const sz=h.shape==="rect"?`${h.w}×${h.d}`:(h.shape==="poly"?`${h.n}角 `:"φ")+h.size;
+  const st=h.shape!=="rect"&&h.stretch!=="none"?` ${h.stretch==="slot"?"長穴":"拡大"}${h.len}`:"";
+  return `${SHAPES[h.shape].label} ${sz}${st}　${h.through?"貫通":"深さ"+h.depth}`;
+}
+function drawList(){
+  $("list").innerHTML="";
+  S.holes.forEach((h,i)=>{const e=document.createElement("div");
+    e.className=sel.has(i)?"sel":""; e.innerHTML=`<b>${i+1}</b><span>${desc(h)}</span>`;
+    e.onclick=ev=>{pick(i,ev.shiftKey||ev.metaKey);}; $("list").appendChild(e);});
+  const one=!!cur(), any=sel.size>0;
+  $("dup").disabled=!any; $("del").disabled=!any; $("rot").disabled=!any;
+  $("alignX").disabled=$("alignY").disabled=sel.size<2;
+}
+const FIELDS=["n","size","stretch","len","w","d","r","depth","x","y"];
+function fillEdit(){
+  const h=cur(); $("edit").style.display=h?"":"none"; if(!h) return;
+  $("editTitle").textContent=`穴${[...sel][0]+1}`;
+  $("shape").value=h.shape;
+  const f=SHAPES[h.shape].fields;
+  document.querySelectorAll("#edit [data-f]").forEach(l=>{
+    const k=l.dataset.f; l.style.display=f.includes(k)&&(k!=="len"||h.stretch!=="none")?"":"none";});
+  $("sizeLbl").textContent=h.shape==="circle"?"直径":(h.n%2?"内接円の直径":"対辺");
+  for(const k of FIELDS) if(document.activeElement!==$(k)) $(k).value=h[k];
+  $("through").checked=!!h.through; $("depth").disabled=!!h.through;
+}
+$("shape").onchange=()=>{cur().shape=$("shape").value;changed();};
+$("through").onchange=()=>{cur().through=$("through").checked;changed();};
+for(const k of FIELDS) $(k).oninput=()=>{const h=cur(); if(!h) return;
+  if(k==="stretch"){h.stretch=$(k).value; if(h.stretch!=="none"&&h.len<=h.size) h.len=h.size*2; return changed();}
+  const v=+$(k).value; if($(k).value===""||isNaN(v)) return;
+  if(k==="n"&&!(v>=3&&v<=12)) return;
+  h[k]=v; changed();};
+
+function pick(i,add){
+  if(add){sel.has(i)?sel.delete(i):sel.add(i);} else sel=new Set([i]);
+  changed(false);
+}
+$("add").onclick=()=>{S.holes.push({...NEW_HOLE}); sel=new Set([S.holes.length-1]); changed();};
+$("dup").onclick=()=>{const n=S.holes.length;
+  [...sel].forEach(i=>S.holes.push({...S.holes[i],x:S.holes[i].x+5,y:S.holes[i].y-5}));
+  sel=new Set(Array.from({length:S.holes.length-n},(_,k)=>n+k)); changed();};
+$("del").onclick=()=>{S.holes=S.holes.filter((_,i)=>!sel.has(i)); sel=new Set(); changed();};
+$("rot").onclick=()=>{sel.forEach(i=>S.holes[i].rot=((S.holes[i].rot||0)+90)%360); changed();};
+$("alignX").onclick=()=>{const a=S.holes[[...sel][0]]; sel.forEach(i=>S.holes[i].x=a.x); changed();};
+$("alignY").onclick=()=>{const a=S.holes[[...sel][0]]; sel.forEach(i=>S.holes[i].y=a.y); changed();};
+const targets=()=>sel.size>=2?[...sel]:S.holes.map((_,i)=>i);
+$("distX").onclick=()=>{if(distribute(S,targets(),"x",$("walls").checked)) changed();};
+$("distY").onclick=()=>{if(distribute(S,targets(),"y",$("walls").checked)) changed();};
+
+// ---- 上から見た図（ドラッグで移動）----
+const svg=$("svg"), NS="http://www.w3.org/2000/svg";
+function drawTop(){
+  const {w,d,r}=S.box, m=Math.max(w,d)*0.08+6;
+  svg.setAttribute("viewBox",`${-w/2-m} ${-d/2-m} ${w+2*m} ${d+2*m}`);
+  const P=pts=>pts.map(([x,y])=>`${x.toFixed(3)},${(-y).toFixed(3)}`).join(" ");
+  const fs=Math.max(w,d)/30;
+  let s=`<polygon points="${P(roundRect(w,d,r))}" fill="#3b3b40" stroke="#888" stroke-width="${fs/12}"/>`;
+  S.holes.forEach((h,i)=>{
+    const on=sel.has(i);
+    s+=`<polygon data-i="${i}" points="${P(holePts(h,S.clear))}" fill="${h.through?"#111":"#24242a"}" stroke="${on?"#3fd08a":"#999"}" stroke-width="${fs/(on?6:14)}" style="cursor:move"/>`;
+    s+=`<text x="${h.x}" y="${-h.y}" font-size="${fs}" fill="${on?"#3fd08a":"#ccc"}" text-anchor="middle" dominant-baseline="central" pointer-events="none">${i+1}</text>`;
+  });
+  svg.innerHTML=s;
+}
+let drag=null;
+const toMM=e=>{const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x,-q.y];};
+svg.addEventListener("pointerdown",e=>{
+  const i=e.target.dataset?.i; if(i===undefined){sel=new Set(); changed(false); return;}
+  const n=+i;
+  if(e.shiftKey||e.metaKey){pick(n,true); return;}
+  if(!sel.has(n)) sel=new Set([n]);
+  drag={p0:toMM(e),orig:[...sel].map(k=>[k,S.holes[k].x,S.holes[k].y])};
+  svg.setPointerCapture(e.pointerId); changed(false);
+});
+svg.addEventListener("pointermove",e=>{ if(!drag) return;
+  const [x,y]=toMM(e), snap=v=>Math.round(v*2)/2;
+  for(const [k,x0,y0] of drag.orig){S.holes[k].x=snap(x0+x-drag.p0[0]); S.holes[k].y=snap(y0+y-drag.p0[1]);}
+  drawTop(); fillEdit();
+});
+svg.addEventListener("pointerup",()=>{ if(drag){drag=null; changed();} });
+
+// ---- 3Dプレビュー ----
+let scene,camera,renderer,group=null,dragging=false,px0=0,py0=0,rx=-0.9,rz=0.4,result=null;
+function initGL(){
+  const view=$("view");
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  view.insertBefore(renderer.domElement,view.firstChild);
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0x1d1d1f);
+  camera=new THREE.PerspectiveCamera(30,1,1,5000);
+  scene.add(new THREE.AmbientLight(0xffffff,.55));
+  const dl=new THREE.DirectionalLight(0xffffff,1.2); dl.position.set(30,-40,80); scene.add(dl);
+  const dl2=new THREE.DirectionalLight(0x88aaff,.4); dl2.position.set(-40,30,-20); scene.add(dl2);
+  const resize=()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};
+  window.addEventListener("resize",resize); resize();
+  const el=renderer.domElement;
+  el.addEventListener("pointerdown",e=>{dragging=true;px0=e.clientX;py0=e.clientY;});
+  window.addEventListener("pointerup",()=>dragging=false);
+  window.addEventListener("pointermove",e=>{if(!dragging)return;
+    rz+=(e.clientX-px0)*.01; rx+=(e.clientY-py0)*.01; px0=e.clientX;py0=e.clientY; place();});
+  el.addEventListener("wheel",e=>{e.preventDefault();camera.position.z*=1+e.deltaY*.001;},{passive:false});
+  (function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);})();
+}
+function place(){ if(group) group.rotation.set(rx,0,rz); }
+function showMesh(mesh){
+  if(group){scene.remove(group);group.traverse(o=>o.geometry&&o.geometry.dispose());}
+  const tv=mesh.triVerts, vp=mesh.vertProperties, pos=new Float32Array(tv.length*3);
+  for(let i=0;i<tv.length;i++){const v=tv[i]*3; pos[i*3]=vp[v];pos[i*3+1]=vp[v+1];pos[i*3+2]=vp[v+2]-S.box.h/2;}
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.computeVertexNormals();
+  group=new THREE.Group();
+  group.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xe08a3c,roughness:.5,flatShading:true})));
+  place(); scene.add(group);
+  if(!camera.userData.set){camera.position.set(0,0,Math.max(S.box.w,S.box.d,S.box.h)*2.4); camera.userData.set=1;}
+}
+let timer=0;
+function schedule(){clearTimeout(timer); timer=setTimeout(rebuild,120);}
+function rebuild(){
+  if(result) result.m.delete();
+  try{result=buildCase(S);}catch(err){result=null; $("warn").innerHTML=`<div class="r">${err.message}</div>`; return;}
+  showMesh(result.m.getMesh());
+  $("warn").innerHTML=result.warn.length?result.warn.map(([c,t])=>`<div class="${c}">${t}</div>`).join(""):`<div class="ok">問題なし</div>`;
+  $("info").textContent=`${S.box.w}×${S.box.d}×${S.box.h}mm　体積 ${(result.vol/1000).toFixed(1)}cm³`;
+}
+
+// ---- 出力 ----
+function toSTL(mesh){
+  const tv=mesh.triVerts, vp=mesh.vertProperties, n=tv.length/3;
+  const buf=new ArrayBuffer(84+n*50), dv=new DataView(buf); dv.setUint32(80,n,true); let off=84;
+  for(let t=0;t<n;t++){
+    const a=tv[t*3]*3,b=tv[t*3+1]*3,c=tv[t*3+2]*3;
+    const ux=vp[b]-vp[a],uy=vp[b+1]-vp[a+1],uz=vp[b+2]-vp[a+2],wx=vp[c]-vp[a],wy=vp[c+1]-vp[a+1],wz=vp[c+2]-vp[a+2];
+    let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx; const l=Math.hypot(nx,ny,nz)||1;
+    for(const v of [nx/l,ny/l,nz/l,vp[a],vp[a+1],vp[a+2],vp[b],vp[b+1],vp[b+2],vp[c],vp[c+1],vp[c+2]]){dv.setFloat32(off,v,true);off+=4;}
+    off+=2;
+  }
+  return buf;
+}
+function save(blob,name){const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+$("dl").onclick=()=>{ if(result) save(new Blob([toSTL(result.m.getMesh())],{type:"model/stl"}),`カスタムケース_${S.box.w}x${S.box.d}x${S.box.h}.stl`); };
+$("save").onclick=()=>save(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}),"カスタムケース設定.json");
+$("loadBtn").onclick=()=>$("load").click();
+$("load").onchange=async()=>{const f=$("load").files[0]; if(!f) return;
+  try{const o=JSON.parse(await f.text()); if(o.v!==1||!o.box||!Array.isArray(o.holes)) throw 0;
+    S=o; S.holes=S.holes.map(h=>({...NEW_HOLE,...h})); sel=new Set();
+    [["bw","w"],["bd","d"],["bh","h"],["br","r"]].forEach(([id,k])=>$(id).value=S.box[k]); $("clear").value=S.clear; changed();
+  }catch{alert("読み込めない設定ファイルです");} $("load").value="";};
+
+initGL(); changed();
+window._api={get S(){return S}, rebuild, get result(){return result}, toSTL, distribute, holePts};
+</script>
+</body>
+</html>
