@@ -33,8 +33,9 @@
   .marks .played { background:#2f7d3a; }
   .marks .owned { background:#6b5b95; }
   .marks .want { background:#3b5ea8; }
-  .marks .friend { background:#b3541e; display:inline-flex; align-items:center; gap:3px; }
-  .marks .friend svg { width:12px; height:12px; }
+  .marks .friend { background:#b3541e; }
+  .marks .friend, .marks .owned { display:inline-flex; align-items:center; gap:3px; }
+  .marks svg { width:12px; height:12px; }
   .body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:7px; flex:1; }
   .body h2 { font-size:.98rem; line-height:1.4; margin:0; overflow-wrap:anywhere; }
   .chips { display:flex; flex-wrap:wrap; gap:5px; }
@@ -440,7 +441,7 @@ if (dup.size) { $("warn").hidden = false; $("warn").textContent = "名前が重�
 $("updated").textContent = "更新 " + UPDATED;
 
 const HOUSE = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.2 1.8 7.6h1.9V14h3.4v-3.3h1.8V14h3.4V7.6h1.9l-1.9-1.7V3h-1.6v1.5z"/></svg>`;
-const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${label}</span>` : "").join("")
+const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${k === "owned" ? HOUSE : ""}${label}</span>` : "").join("")
   + (g.friend ? `<span class="friend">${HOUSE}誠也くん</span>` : "");
 
 function card(g) {
