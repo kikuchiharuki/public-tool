@@ -29,6 +29,8 @@
   .marks .played { background:#2f7d3a; }
   .marks .owned { background:#a8670f; }
   .marks .want { background:#3b5ea8; }
+  .marks .friend { background:#b3541e; display:inline-flex; align-items:center; gap:3px; }
+  .marks .friend svg { width:12px; height:12px; }
   .body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:7px; flex:1; }
   .body h2 { font-size:.98rem; line-height:1.4; margin:0; overflow-wrap:anywhere; }
   .chips { display:flex; flex-wrap:wrap; gap:5px; }
@@ -66,7 +68,7 @@
 // 更新日（記録を変えたら書き換える）
 const UPDATED = "2026-12-10";
 
-// 1行=1ゲーム。played=遊んだ、owned=自分が持っている、want=気になる（無ければ0扱い。付けるときは owned の後ろに want:1 を足す）、friend=誠也くんの一覧（2026-11-22時点）に載っている。1か0。
+// 1行=1ゲーム。played=遊んだ、owned=自分が持っている、want=気になる（無ければ0扱い。付けるときは owned の後ろに want:1 を足す）、friend=誠也くんが持っている（2026-11-22時点の一覧＋あとで聞いた分）。1か0。
 // genre・url は誠也くんの一覧から。画像はすべて img/ に長辺300px・WebP(画質50)で置く。元の画像のURL・ファイルは img-sources.tsv（ユーザーから受け取った元画像は img-orig/、公開しない）。img=パッケージ、img2=中身や遊んでいるところ。どちらも各ゲームの公式・販売ページの画像で、無いことがある。
 // 名前は誠也くんの一覧の表記のまま。追加は末尾に足す。行は消さない。
 const GAMES = [
@@ -388,7 +390,7 @@ const GAMES = [
 {name:"SKULL スカル", played:1, owned:0, friend:0, img:"img/skull-box.webp", img2:"img/skull-play.webp"},
 {name:"チャオチャオ", played:1, owned:0, friend:0, img:"img/ciaociao-box.webp", img2:"img/ciaociao-play.webp"},
 {name:"ハゲタカのえじき", played:1, owned:0, friend:0, img:"img/hagetaka-box.webp", img2:"img/hagetaka-play.webp"},
-{name:"ニムト男爵", played:1, owned:0, friend:0, img:"img/nimmt-baron-box.webp", img2:"img/nimmt-baron-play.webp"},
+{name:"ニムト男爵", played:1, owned:0, friend:1, img:"img/nimmt-baron-box.webp", img2:"img/nimmt-baron-play.webp"},
 {name:"はぁって言うゲーム", played:1, owned:0, friend:0, img:"img/38350f0238132d86.webp", img2:"img/3cfb601e061e752f.webp"},
 {name:"ワードポーターズ", played:1, owned:0, friend:0, img:"img/wordporters-box.webp", img2:"img/wordporters-play.webp"},
 ];
@@ -433,7 +435,9 @@ GAMES.forEach(g => seen.has(g.name) ? dup.add(g.name) : seen.add(g.name));
 if (dup.size) { $("warn").hidden = false; $("warn").textContent = "名前が重複しています: " + [...dup].join("、"); }
 $("updated").textContent = "更新 " + UPDATED;
 
-const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${label}</span>` : "").join("");
+const HOUSE = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.2 1.8 7.6h1.9V14h3.4v-3.3h1.8V14h3.4V7.6h1.9l-1.9-1.7V3h-1.6v1.5z"/></svg>`;
+const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${label}</span>` : "").join("")
+  + (g.friend ? `<span class="friend">${HOUSE}誠也くん</span>` : "");
 
 function card(g) {
   const checks = KINDS.map(([k, label]) => `<label><input type="checkbox" data-k="${k}"${on(g, k) ? " checked" : ""}>${label}</label>`).join("");
