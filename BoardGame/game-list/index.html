@@ -15,6 +15,7 @@
   #q { width:100%; font:inherit; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--fg); }
   #tabs { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 16px; }
   #tabs button { font:inherit; font-size:.88rem; padding:5px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
+  #tabs .break { flex-basis:100%; height:0; }
   #tabs button[aria-pressed=true] { background:var(--fg); border-color:var(--fg); color:#fff; }
   #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
   @media (min-width:700px) { #grid { grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:18px; } }
@@ -398,14 +399,18 @@ const FILTERS = [
   ["まだ", g => !on(g, "played")],
   ["所有", g => on(g, "owned")],
   ["気になる", g => on(g, "want")],
-  ["誠也くんにない", g => !g.friend],
+];
+// 2段目: どこの一覧か。1段目と組み合わせて絞る
+const CATS = [
+  ["誠也くん", g => g.friend],
+  ["誠也くん以外", g => !g.friend],
 ];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => (s || "").normalize("NFKC").toLowerCase();
 const collator = new Intl.Collator("ja");
 const sorted = [...GAMES].sort((a, b) => collator.compare(a.name, b.name));
-let current = 0;
+let current = 0, cat = -1;  // cat=-1 は分類なし
 const bit = v => v ? 1 : 0;
 const byName = new Map(GAMES.map(g => [g.name, g]));
 const KINDS = [["played", "遊んだ"], ["owned", "所有"], ["want", "気になる"]];
@@ -448,13 +453,22 @@ function card(g) {
     `</div></article>`;
 }
 
+const inCat = g => cat < 0 || CATS[cat][1](g);
 function renderTabs() {
   $("tabs").innerHTML = "";
   FILTERS.forEach(([label, fn], i) => {
     const b = document.createElement("button");
-    b.textContent = `${label} ${GAMES.filter(fn).length}`;
+    b.textContent = `${label} ${GAMES.filter(g => fn(g) && inCat(g)).length}`;
     b.setAttribute("aria-pressed", i === current);
     b.onclick = () => { current = i; renderTabs(); renderGrid(); };
+    $("tabs").append(b);
+  });
+  $("tabs").append(Object.assign(document.createElement("div"), {className: "break"}));
+  CATS.forEach(([label, fn], i) => {
+    const b = document.createElement("button");
+    b.textContent = `${label} ${GAMES.filter(g => fn(g) && FILTERS[current][1](g)).length}`;
+    b.setAttribute("aria-pressed", i === cat);
+    b.onclick = () => { cat = cat === i ? -1 : i; renderTabs(); renderGrid(); };  // もう一度押すと分類なし
     $("tabs").append(b);
   });
 }
@@ -462,7 +476,7 @@ function renderTabs() {
 function renderGrid() {
   const q = norm($("q").value.trim());
   const fn = FILTERS[current][1];
-  const list = sorted.filter(g => fn(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
+  const list = sorted.filter(g => fn(g) && inCat(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
   $("grid").innerHTML = list.map(card).join("");
   $("empty").hidden = list.length > 0;
 }
