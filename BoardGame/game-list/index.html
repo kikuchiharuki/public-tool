@@ -63,7 +63,7 @@
 <div id="bar" hidden><button id="copy"></button><textarea id="out" readonly hidden aria-label="AIに渡すテキスト"></textarea></div>
 <script>
 // 更新日（記録を変えたら書き換える）
-const UPDATED = "2026-12-09";
+const UPDATED = "2026-12-10";
 
 // 1行=1ゲーム。played=遊んだ、owned=自分が持っている、want=気になる（無ければ0扱い。付けるときは owned の後ろに want:1 を足す）、friend=誠也くんの一覧（2026-11-22時点）に載っている。1か0。
 // genre・url は誠也くんの一覧から。画像はすべて img/ に長辺300px・WebP(画質50)で置く。元の画像のURL・ファイルは img-sources.tsv（ユーザーから受け取った元画像は img-orig/、公開しない）。img=パッケージ、img2=中身や遊んでいるところ。どちらも各ゲームの公式・販売ページの画像で、無いことがある。
@@ -185,7 +185,7 @@ const GAMES = [
 {name:"Rabbit Rock Racing Royal", played:0, owned:0, friend:1, players:"2-5人", time:"30-45分", age:"12歳以上", weight:"普通", genre:"トリックテイキング・ベッティング・レース", url:"https://bodoge.hoobby.net/games/rabbit-rock-racing", img:"img/67e6bf7e671c2f69.webp", img2:"img/a5846c89dac022e5.webp"},
 {name:"Rabbitopia", played:0, owned:0, friend:1, players:"2-4人", time:"60-120分", age:"10歳以上", weight:"普通", genre:"デッキビルディング・ワーカープレイスメント", url:"https://gamemarket.jp/game/185157", img:"img/84dcbdf1f72adb5c.webp", img2:"img/60f5bed000af875d.webp"},
 {name:"Rabbitopia PLUS 拡張1：不思議の国のラビ", played:0, owned:0, friend:1, players:"2-4人", time:"60-120分", age:"12歳以上", weight:"普通", genre:"拡張・デッキビルディング・ワーカープレイスメント", url:"https://gamemarket.jp/game/186234", img:"img/d8e2b13e28f3c3a8.webp"},
-{name:"ROUNDEAD", played:0, owned:0, friend:1, players:"2-6人", time:"10-15分", age:"6歳以上", weight:"軽め", genre:"ルーレット・デスゲーム"},
+{name:"ROUNDEAD", played:1, owned:0, friend:1, players:"2-6人", time:"10-15分", age:"6歳以上", weight:"軽め", genre:"ルーレット・デスゲーム", img:"img/roundead-box.webp", img2:"img/roundead-play.webp"},
 {name:"San Jose(サンノゼ)", played:0, owned:0, friend:1, players:"2-4人", time:"60-80分", age:"12歳以上", weight:"普通", genre:"協力", url:"https://bodoge.hoobby.net/games/san-jose", img:"img/d6f16f1b8dd1fecd.webp", img2:"img/cb4fcd9501c04187.webp"},
 {name:"Seasons (十二季節の魔法使い)", played:0, owned:0, friend:1, players:"2-4人", time:"60分", age:"14歳以上", weight:"普通", genre:"ドラフト・ダイス", url:"https://hobbyjapan.games/seasons/", img:"img/bef510e3a7a19eb2.webp", img2:"img/0e1e1c505003dd0e.webp"},
 {name:"SETI", played:0, owned:0, friend:1, players:"1-4人", time:"40-160分", age:"14歳以上", weight:"重め", genre:"宇宙開発", url:"https://hobbyjapan.games/seti/", img:"img/a5d0e6e5dccc735f.webp", img2:"img/3efe8f8cdbe519a6.webp"},
@@ -358,7 +358,6 @@ const GAMES = [
 {name:"天才科学者が首席になれないとでもいうんですか？", played:0, owned:0, friend:1, players:"2-4人", time:"20-30分", age:"10歳以上", weight:"普通", genre:"拡大再生産", url:"https://amzn.asia/d/d9DDZbi", img:"img/bff12e5c66f117f6.webp", img2:"img/b87c475aa0491329.webp"},
 {name:"天魔楼大戦", played:0, owned:0, friend:1, players:"2人", time:"30-45分", age:"12歳以上", weight:"普通", genre:"戦略", img2:"img/26a6be414c16abc8.webp"},
 {name:"東京サイドキック", played:0, owned:0, friend:1, players:"2-4人", time:"45-60分", age:"12歳以上", weight:"普通", genre:"協力・ヒーロー", url:"https://amzn.asia/d/bQce1uF", img:"img/7ebe968f3be09aeb.webp", img2:"img/4ed974da1499858e.webp"},
-{name:"毒の生き物カードバトル", played:1, owned:0, friend:1, players:"2人", time:"15-20分", age:"8歳以上", weight:"軽め", genre:"対戦カードゲーム・生物"},
 {name:"読みあいっこモンスター", played:0, owned:0, friend:1, players:"2人", time:"15分", age:"8歳以上", weight:"軽め", genre:"対戦カードゲーム", url:"https://bodoge.hoobby.net/market/items/3913", img:"img/0c7275e8369b7340.webp", img2:"img/666c00a16e1e70bb.webp"},
 {name:"忍尾将棋 神機縦横", played:0, owned:0, friend:1, players:"1-2人", time:"5-15分", age:"10歳以上", weight:"軽め", genre:"拡張・正体隠匿将棋", url:"https://www.hobbystock.jp/item/view/hby-ccg-00162833", img:"img/7a43363068837c7c.webp", img2:"img/4d88e3f42930bf8c.webp"},
 {name:"白雪姫のアップルーレット", played:0, owned:0, friend:1, players:"4-8人", time:"20分", age:"8歳以上", weight:"軽め", genre:"正体隠匿", url:"https://amzn.asia/d/62taHPz"},
