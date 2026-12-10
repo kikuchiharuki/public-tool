@@ -13,10 +13,14 @@
   #updated { color:var(--muted); font-size:.82rem; margin:0 0 12px; }
   #warn { color:var(--warn); font-weight:700; }
   #q { width:100%; font:inherit; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--fg); }
-  #tabs { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 16px; }
-  #tabs button { font:inherit; font-size:.88rem; padding:5px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--fg); cursor:pointer; }
-  #tabs .break { flex-basis:100%; height:0; }
-  #tabs button[aria-pressed=true] { background:var(--fg); border-color:var(--fg); color:#fff; }
+  #tabs { margin:12px 0 4px; display:grid; gap:7px; }
+  .frow { display:flex; align-items:center; gap:8px; }
+  .flabel { flex:none; width:3.5em; color:var(--muted); font-size:.8rem; }
+  .seg { flex:1; display:flex; border:1px solid #d6ccb8; border-radius:8px; overflow:hidden; background:var(--card); }
+  .seg button { flex:1 1 auto; font:inherit; font-size:.82rem; padding:6px 4px; border:0; border-left:1px solid #d6ccb8; background:none; color:var(--fg); cursor:pointer; white-space:nowrap; }
+  .seg button:first-child { border-left:0; }
+  .seg button[aria-pressed=true] { background:var(--link); color:#fff; }
+  #count { margin:6px 0 12px; color:var(--muted); font-size:.82rem; }
   #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
   @media (min-width:700px) { #grid { grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:18px; } }
   .card { display:flex; flex-direction:column; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(60,45,20,.1), 0 6px 18px rgba(60,45,20,.06); }
@@ -27,7 +31,7 @@
   .marks { position:absolute; top:8px; left:8px; display:flex; gap:4px; }
   .marks span { font-size:.72rem; font-weight:700; color:#fff; padding:1px 8px; border-radius:999px; }
   .marks .played { background:#2f7d3a; }
-  .marks .owned { background:#a8670f; }
+  .marks .owned { background:#6b5b95; }
   .marks .want { background:#3b5ea8; }
   .marks .friend { background:#b3541e; display:inline-flex; align-items:center; gap:3px; }
   .marks .friend svg { width:12px; height:12px; }
@@ -59,7 +63,8 @@
   <p id="updated"></p>
   <p id="warn" hidden></p>
   <input type="search" id="q" placeholder="タイトル・ジャンルで検索" aria-label="タイトル・ジャンルで検索">
-  <div id="tabs" role="group" aria-label="絞り込み"></div>
+  <div id="tabs" aria-label="絞り込み"></div>
+  <p id="count"></p>
   <div id="grid"></div>
   <p id="empty" hidden>当てはまるゲームはありません。</p>
 </main>
@@ -395,18 +400,6 @@ const GAMES = [
 {name:"ワードポーターズ", played:1, owned:0, friend:0, players:"3-6人", time:"20分", age:"6歳以上", weight:"軽め", genre:"言葉遊び・推理", url:"https://bodoge.hoobby.net/games/word-porters", img:"img/wordporters-box.webp", img2:"img/wordporters-play.webp"},
 ];
 
-const FILTERS = [
-  ["すべて", g => true],
-  ["遊んだ", g => on(g, "played")],
-  ["まだ", g => !on(g, "played")],
-  ["所有", g => on(g, "owned")],
-  ["気になる", g => on(g, "want")],
-];
-// 2段目: どこの一覧か。1段目と組み合わせて絞る
-const CATS = [
-  ["誠也くん", g => g.friend],
-  ["誠也くん以外", g => !g.friend],
-];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => (s || "").normalize("NFKC").toLowerCase();
@@ -414,14 +407,19 @@ const collator = new Intl.Collator("ja");
 const sorted = [...GAMES].sort((a, b) => collator.compare(a.name, b.name));
 // 人数: "2-4人" "2人" "3人-"（上限なし）から、その人数で遊べるか
 const fits = (g, n) => { const m = /^(\d+)(?:人)?(-)?(\d+)?/.exec(g.players || ""); if (!m) return false; const lo = +m[1], hi = m[3] ? +m[3] : m[2] ? 99 : lo; return lo <= n && n <= hi; };
-const PLAYERS = [1, 2, 3, 4, 5].map(n => [`${n}人`, g => fits(g, n)]).concat([["6人以上", g => fits(g, 6)]]);
-const WEIGHTS = ["軽め", "普通", "重め"].map(w => [w, g => g.weight === w]);
-// 段ごとの選択。1段目は必ずどれか、2段目以降は -1 で絞らない（もう一度押すと外れる）
-const ROWS = [FILTERS, CATS, PLAYERS, WEIGHTS], sel = [0, -1, -1, -1];
-const passes = (g, skip) => ROWS.every((row, r) => r === skip || sel[r] < 0 || row[sel[r]][1](g));
+// 絞り込みの段。各段の先頭は「絞らない」。段どうしは組み合わせて絞る
+const ROWS = [
+  ["記録", [["すべて"], ["遊んだ", g => on(g, "played")], ["まだ", g => !on(g, "played")], ["気になる", g => on(g, "want")]]],
+  ["持ち主", [["指定なし"], ["誠也くん", g => g.friend], ["菊地", g => on(g, "owned")], ["どちらも違う", g => !g.friend && !on(g, "owned")]]],
+  ["人数", [["指定なし"], ...[1, 2, 3, 4, 5].map(n => [`${n}`, g => fits(g, n)]), ["6+", g => fits(g, 6)]]],
+  ["難易度", [["指定なし"], ...["軽め", "普通", "重め"].map(w => [w, g => g.weight === w])]],
+];
+const sel = ROWS.map(() => 0);
+const passes = g => ROWS.every(([, opts], r) => !sel[r] || opts[sel[r]][1](g));
 const bit = v => v ? 1 : 0;
 const byName = new Map(GAMES.map(g => [g.name, g]));
-const KINDS = [["played", "遊んだ"], ["owned", "所有"], ["want", "気になる"]];
+// [キー, 画面の表示, コピー文での呼び方]。owned=菊地（このページの持ち主）が持っている
+const KINDS = [["played", "遊んだ", "遊んだ"], ["want", "気になる", "気になる"], ["owned", "菊地", "菊地の持ち物"]];
 
 // 画面で付け外ししたチェック（まだ GAMES に入っていない分）。AIが反映したあと開き直すと、GAMES と同じになった分は消える。
 const KEY = "boardgames-pending";
@@ -464,24 +462,22 @@ function card(g) {
 }
 
 function renderTabs() {
-  $("tabs").innerHTML = "";
-  ROWS.forEach((row, r) => {
-    if (r) $("tabs").append(Object.assign(document.createElement("div"), {className: "break"}));
-    row.forEach(([label, fn], i) => {
-      const b = document.createElement("button");
-      b.textContent = `${label} ${GAMES.filter(g => fn(g) && passes(g, r)).length}`;
-      b.setAttribute("aria-pressed", i === sel[r]);
-      b.onclick = () => { sel[r] = r && sel[r] === i ? -1 : i; renderTabs(); renderGrid(); };
-      $("tabs").append(b);
-    });
-  });
+  $("tabs").innerHTML = ROWS.map(([title, opts], r) =>
+    `<div class="frow"><span class="flabel">${title}</span><div class="seg" role="group" aria-label="${title}">` +
+    opts.map(([label], i) => `<button data-r="${r}" data-i="${i}" aria-pressed="${i === sel[r]}">${label}</button>`).join("") +
+    `</div></div>`).join("");
 }
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-r]"); if (!b) return;
+  sel[b.dataset.r] = +b.dataset.i; renderTabs(); renderGrid();
+});
 
 function renderGrid() {
   const q = norm($("q").value.trim());
   const list = sorted.filter(g => passes(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
   $("grid").innerHTML = list.map(card).join("");
   $("empty").hidden = list.length > 0;
+  $("count").textContent = `${list.length}件`;
 }
 
 // 画像が読めないときは名前を出す（公式ページの画像が消えたり、直リンクを断られたりする）
@@ -496,7 +492,7 @@ $("grid").addEventListener("error", e => {
 function changes() {
   const lines = [];
   const names = Object.keys(pending).sort(collator.compare);
-  for (const [k, label] of KINDS)
+  for (const [k, , label] of KINDS)
     for (const v of [1, 0])
       for (const name of names) if (pending[name][k] === v) lines.push(`${label}${v ? "にする" : "を外す"}: ${name}`);
   return lines;
