@@ -412,7 +412,13 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const norm = s => (s || "").normalize("NFKC").toLowerCase();
 const collator = new Intl.Collator("ja");
 const sorted = [...GAMES].sort((a, b) => collator.compare(a.name, b.name));
-let current = 0, cat = -1;  // cat=-1 は分類なし
+// 人数: "2-4人" "2人" "3人-"（上限なし）から、その人数で遊べるか
+const fits = (g, n) => { const m = /^(\d+)(?:人)?(-)?(\d+)?/.exec(g.players || ""); if (!m) return false; const lo = +m[1], hi = m[3] ? +m[3] : m[2] ? 99 : lo; return lo <= n && n <= hi; };
+const PLAYERS = [1, 2, 3, 4, 5].map(n => [`${n}人`, g => fits(g, n)]).concat([["6人以上", g => fits(g, 6)]]);
+const WEIGHTS = ["軽め", "普通", "重め"].map(w => [w, g => g.weight === w]);
+// 段ごとの選択。1段目は必ずどれか、2段目以降は -1 で絞らない（もう一度押すと外れる）
+const ROWS = [FILTERS, CATS, PLAYERS, WEIGHTS], sel = [0, -1, -1, -1];
+const passes = (g, skip) => ROWS.every((row, r) => r === skip || sel[r] < 0 || row[sel[r]][1](g));
 const bit = v => v ? 1 : 0;
 const byName = new Map(GAMES.map(g => [g.name, g]));
 const KINDS = [["played", "遊んだ"], ["owned", "所有"], ["want", "気になる"]];
@@ -457,30 +463,23 @@ function card(g) {
     `</div></article>`;
 }
 
-const inCat = g => cat < 0 || CATS[cat][1](g);
 function renderTabs() {
   $("tabs").innerHTML = "";
-  FILTERS.forEach(([label, fn], i) => {
-    const b = document.createElement("button");
-    b.textContent = `${label} ${GAMES.filter(g => fn(g) && inCat(g)).length}`;
-    b.setAttribute("aria-pressed", i === current);
-    b.onclick = () => { current = i; renderTabs(); renderGrid(); };
-    $("tabs").append(b);
-  });
-  $("tabs").append(Object.assign(document.createElement("div"), {className: "break"}));
-  CATS.forEach(([label, fn], i) => {
-    const b = document.createElement("button");
-    b.textContent = `${label} ${GAMES.filter(g => fn(g) && FILTERS[current][1](g)).length}`;
-    b.setAttribute("aria-pressed", i === cat);
-    b.onclick = () => { cat = cat === i ? -1 : i; renderTabs(); renderGrid(); };  // もう一度押すと分類なし
-    $("tabs").append(b);
+  ROWS.forEach((row, r) => {
+    if (r) $("tabs").append(Object.assign(document.createElement("div"), {className: "break"}));
+    row.forEach(([label, fn], i) => {
+      const b = document.createElement("button");
+      b.textContent = `${label} ${GAMES.filter(g => fn(g) && passes(g, r)).length}`;
+      b.setAttribute("aria-pressed", i === sel[r]);
+      b.onclick = () => { sel[r] = r && sel[r] === i ? -1 : i; renderTabs(); renderGrid(); };
+      $("tabs").append(b);
+    });
   });
 }
 
 function renderGrid() {
   const q = norm($("q").value.trim());
-  const fn = FILTERS[current][1];
-  const list = sorted.filter(g => fn(g) && inCat(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
+  const list = sorted.filter(g => passes(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
   $("grid").innerHTML = list.map(card).join("");
   $("empty").hidden = list.length > 0;
 }
