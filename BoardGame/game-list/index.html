@@ -10,6 +10,13 @@
   body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif; }
   main { max-width:1180px; margin:0 auto; padding:16px 16px 96px; }
   h1 { font-size:1.55rem; margin:6px 0 2px; }
+  .top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  #settings { position:relative; margin-top:6px; }
+  #settings summary { list-style:none; cursor:pointer; font-size:.85rem; padding:5px 12px; border:1px solid #d6ccb8; border-radius:8px; background:var(--card); }
+  #settings summary::-webkit-details-marker { display:none; }
+  #settings label { position:absolute; right:0; top:calc(100% + 4px); z-index:5; white-space:nowrap; display:flex; align-items:center; gap:6px; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 18px rgba(60,45,20,.12); font-size:.88rem; cursor:pointer; }
+  .imgsearch { display:none; margin-left:6px; font-size:.75rem; font-weight:700; color:var(--link); text-decoration:none; border:1px solid var(--link); border-radius:6px; padding:0 6px; white-space:nowrap; }
+  body.dev .imgsearch { display:inline-block; }
   #updated { color:var(--muted); font-size:.82rem; margin:0 0 12px; }
   #warn { color:var(--warn); font-weight:700; }
   #q { width:100%; font:inherit; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--fg); }
@@ -60,7 +67,8 @@
 </head>
 <body>
 <main>
-  <h1>ボードゲーム記録</h1>
+  <div class="top"><h1>ボードゲーム記録</h1>
+    <details id="settings"><summary>設定</summary><label><input type="checkbox" id="dev">開発者モード</label></details></div>
   <p id="updated"></p>
   <p id="warn" hidden></p>
   <input type="search" id="q" placeholder="タイトル・ジャンルで検索" aria-label="タイトル・ジャンルで検索">
@@ -78,7 +86,7 @@ const UPDATED = "2026-12-11";
 // genre・url は誠也くんの一覧から。画像はすべて img/ に長辺300px・WebP(画質50)で置く。元の画像のURL・ファイルは img-sources.tsv（ユーザーから受け取った元画像は img-orig/、公開しない）。img=パッケージ、img2=中身や遊んでいるところ。どちらも各ゲームの公式・販売ページの画像で、無いことがある。
 // 名前は誠也くんの一覧の表記のまま。追加は末尾に足す。行は消さない。
 const GAMES = [
-{name:"2WIN(トゥ・ウィン)", played:1, owned:0, friend:1, players:"2-6人", time:"15分", age:"7歳以上", weight:"軽め", genre:"カード・数字・脱落", url:"https://www.meeplay.io/en/juegos-de-mesa/2-win-431280", img:"img/478598131f3e39c6.webp", img2:"img/98b53c338300f563.webp"},
+{name:"2WIN(トゥ・ウィン)", played:1, owned:0, friend:1, players:"2-6人", time:"15分", age:"7歳以上", weight:"軽め", genre:"カード・数字・脱落", url:"https://www.meeplay.io/en/juegos-de-mesa/2-win-431280", img:"img/478598131f3e39c6.webp", img2:"img/2win-play.webp"},
 {name:"7 SHADES OF S:EVEN", played:0, owned:0, friend:1, players:"2-4人", time:"30分", age:"10歳以上", weight:"普通", genre:"TCGボードゲーム", url:"https://www.asobuzz.net/7-shades-of-s-even/", img:"img/d01c273a6a74969c.webp", img2:"img/712c6dde16e8d8cc.webp"},
 {name:"Aeon's End", played:0, owned:0, friend:1, players:"1-4人", time:"60分", age:"14歳以上", weight:"重め", genre:"協力・デッキ構築", url:"https://arclightgames.jp/product/%E3%82%A4%E3%83%BC%E3%82%AA%E3%83%B3%E3%82%BA%E3%82%A8%E3%83%B3%E3%83%89/", img:"img/231b7ecd31f8acb2.webp", img2:"img/3752625e0fa7f5bf.webp"},
 {name:"Aeon's End: War Eternal", played:0, owned:0, friend:1, players:"1-4人", time:"60分", age:"14歳以上", weight:"重め", genre:"協力・デッキ構築", url:"https://arclightgames.jp/product/054aewe/", img:"img/80b07cb2c4e9cf08.webp", img2:"img/9208f89e8d84fc3e.webp"},
@@ -259,9 +267,9 @@ const GAMES = [
 {name:"ゲマトン", played:0, owned:0, friend:1, players:"2-4人", time:"45分", age:"10歳以上", weight:"普通", genre:"パズル", url:"https://booth.pm/ja/items/6938342", img:"img/668d342126cde9c4.webp", img2:"img/4275e0fcfff39455.webp"},
 {name:"ゴーアウトガール", played:0, owned:0, want:1, friend:1, players:"2-5人", time:"15-30分", age:"10歳以上", weight:"軽め", genre:"大富豪系・ゴーアウト", url:"https://bodoge.hoobby.net/market/items/6155", img:"img/41979df020243b2f.webp", img2:"img/ccaaac1a65341e9f.webp"},
 {name:"ゴーアウトガールNEXT", played:0, owned:0, friend:1, players:"3-5人", time:"15-30分", age:"10歳以上", weight:"軽め", genre:"拡張・大富豪系・ゴーアウト", url:"https://bodoge.hoobby.net/market/items/6501", img:"img/fb9e980cfe870c40.webp"},
-{name:"ゴーストリフト", played:1, owned:0, friend:1, players:"2-6人", time:"15-30分", age:"8歳以上", weight:"軽め", genre:"大富豪系", url:"https://www.engames-s.com/product/3749", img:"img/9e7033b4f84a94f1.webp", img2:"img/50ca493b9647fe81.webp"},
+{name:"ゴーストリフト", played:1, owned:0, friend:1, players:"2-6人", time:"15-30分", age:"8歳以上", weight:"軽め", genre:"大富豪系", url:"https://www.engames-s.com/product/3749", img:"img/9e7033b4f84a94f1.webp", img2:"img/ghostlift-play.webp"},
 {name:"コーヒーラッシュ", played:1, owned:0, friend:1, players:"2-4人", time:"30分", age:"10歳以上", weight:"普通", genre:"パズル・リソースマネジメント", url:"https://www.engames-s.com/product/2847", img:"img/8a19f27789ba8a84.webp", img2:"img/75cb7ae556bfaf1d.webp"},
-{name:"コーヒーラッシュ　ご一緒にケーキも", played:1, owned:0, friend:1, players:"2-4人", time:"30分", age:"8歳以上", weight:"普通", genre:"拡張・パズル・リソースマネジメント", url:"https://www.engames-s.com/product/3264", img:"img/b6e809e3aba23837.webp", img2:"img/d71dfbbb2b211efe.webp"},
+{name:"コーヒーラッシュ　ご一緒にケーキも", played:1, owned:0, friend:1, players:"2-4人", time:"30分", age:"8歳以上", weight:"普通", genre:"拡張・パズル・リソースマネジメント", url:"https://www.engames-s.com/product/3264", img:"img/b6e809e3aba23837.webp", img2:"img/coffeerush-cake-play.webp"},
 {name:"コンダクターズ", played:0, owned:0, friend:1, players:"2-4人", time:"30分", age:"10歳以上", weight:"普通", genre:"レース・手札管理・特殊能力", img:"img/conductors-box.webp", img2:"img/conductors-play.webp"},
 {name:"さみしがりやのしんきろう", played:0, owned:0, friend:1, players:"3-6人", time:"15-30分", age:"10歳以上", weight:"軽め", genre:"大富豪系・ゴーアウト", url:"https://shima-games-lab.booth.pm/items/8746790", img2:"img/16c3713c549e9441.webp", img:"img/c93d8d141d6ddbf3.webp"},
 {name:"シノビノギ", played:0, owned:0, friend:1, players:"2-4人", time:"20-40分", age:"10歳以上", weight:"普通", genre:"情報隠匿・対戦", url:"https://sites.google.com/view/shinobi-no-gi/", img:"img/shinobi-no-gi-box.webp", img2:"img/shinobi-no-gi-play.webp"},
@@ -308,7 +316,7 @@ const GAMES = [
 {name:"ピプラス", played:0, owned:0, friend:1, players:"2-4人", time:"10-20分", age:"8歳以上", weight:"軽め", genre:"数字・計算・対戦", img:"img/db187fd1957550d5.webp", img2:"img/8afcdc23edfbca49.webp"},
 {name:"ファーストコンタクト", played:0, owned:0, friend:1, players:"2-5人", time:"60分", age:"10歳以上", weight:"普通", genre:"非対称・推理・追跡", url:"https://bodoge.hoobby.net/games/1ers-contacts", img:"img/aa445c9bbeb00a52.webp"},
 {name:"フォグサイト", played:0, owned:0, friend:1, players:"2-4人", time:"30分", age:"10歳以上", weight:"普通", genre:"非対称対戦・脱出・推理", url:"https://www.yodobashi.com/product/100000001006016039/", img:"img/3a8687d903d2f61c.webp"},
-{name:"フリップ7", played:1, owned:0, friend:1, players:"3人-", time:"15-20分", age:"8歳以上", weight:"軽め", genre:"カード・バースト・運試し", img:"img/19f9bd090486c385.webp", img2:"img/eb57f84cd95afa04.webp"},
+{name:"フリップ7", played:1, owned:0, friend:1, players:"3人-", time:"15-20分", age:"8歳以上", weight:"軽め", genre:"カード・バースト・運試し", img:"img/19f9bd090486c385.webp", img2:"img/flip7-play.webp"},
 {name:"プレザージュ", played:0, owned:0, friend:1, players:"2-6人", time:"20-30分", age:"8歳以上", weight:"軽め", genre:"トリックテイキング・ドラフト", url:"https://www.engames-s.com/product/3933", img:"img/365063a2169594db.webp", img2:"img/7c623887a7a1096a.webp"},
 {name:"プレマ・エト・ラボーラ", played:0, owned:0, friend:1, players:"2-4人", time:"30-120分", age:"14歳以上", weight:"重め", genre:"デッキ構築・セットコレクション", url:"https://bodoge.hoobby.net/games/prema-et-labora", img:"img/8376924c63effcec.webp", img2:"img/5a7848971400e557.webp"},
 {name:"ブレンダーズトリックス", played:0, owned:0, friend:1, players:"3-5人", time:"30-45分", age:"9歳以上", weight:"普通", genre:"トリックテイキング", url:"https://gamemarket.jp/blog/198846", img:"img/4d83142d5979e787.webp", img2:"img/e975dfc5b3716efe.webp"},
@@ -458,7 +466,7 @@ function card(g) {
   const chips1 = [g.players, g.time].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join("");
   const chips2 = (g.age ? `<span class="age">${esc(g.age)}</span>` : "") + (g.weight ? `<span class="w-${esc(g.weight)}">難易度：${esc(g.weight)}</span>` : "");
   return `<article class="card${pending[g.name] ? " changed" : ""}" data-name="${esc(g.name)}"><div class="pic">${pic}<div class="marks">${marks(g)}</div></div><div class="body">` +
-    `<h2>${esc(g.name)}</h2>` +
+    `<h2>${esc(g.name)}<a class="imgsearch" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(g.name + " ボードゲーム")}" target="_blank" rel="noopener noreferrer">画像検索</a></h2>` +
     (chips1 ? `<div class="chips">${chips1}</div>` : "") +
     (chips2 ? `<div class="chips">${chips2}</div>` : "") +
     (g.genre ? `<p class="genre">${esc(g.genre)}</p>` : "") +
@@ -539,6 +547,12 @@ $("copy").onclick = async () => {
     if (document.execCommand("copy")) $("copy").textContent = "コピーしました";
   }
 };
+
+// 開発者モード: タイトルの右に画像検索ボタンを出す（この端末だけ覚える）
+const DEV = "boardgames-dev";
+const setDev = v => { document.body.classList.toggle("dev", v); $("dev").checked = v; try { localStorage.setItem(DEV, v ? "1" : ""); } catch {} };
+try { setDev(!!localStorage.getItem(DEV)); } catch {}
+$("dev").onchange = e => setDev(e.target.checked);
 
 $("q").addEventListener("input", renderGrid);
 renderTabs();
