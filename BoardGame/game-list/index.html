@@ -69,6 +69,11 @@
   #bar #resetAll { background:none; color:#fff; border:1px solid #fff; }
   .reset { display:none; margin-left:auto; font:inherit; font-size:.78rem; padding:1px 10px; border:1px solid var(--link); border-radius:6px; background:none; color:var(--link); cursor:pointer; }
   .card.changed .reset { display:block; }
+  .devbar { display:none; }
+  body.dev .devbar { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.78rem; color:var(--muted); }
+  .devbar span { display:inline-flex; align-items:center; gap:4px; }
+  .devbar button { font:inherit; padding:1px 7px; border:1px solid #d6ccb8; border-radius:6px; background:var(--card); color:var(--fg); cursor:pointer; }
+  .devbar button:disabled { opacity:.4; cursor:default; }
   #bar button { font:inherit; font-weight:700; padding:8px 20px; border:0; border-radius:10px; background:#fff; color:var(--fg); cursor:pointer; }
   #out { width:100%; max-width:640px; height:9em; font:inherit; font-size:.85rem; }
 </style>
@@ -469,16 +474,18 @@ const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${k 
 function card(g) {
   const checks = KINDS.map(([k, label]) => `<label><input type="checkbox" data-k="${k}"${on(g, k) ? " checked" : ""}>${label}</label>`).join("");
   const img = (src, cls, alt, k, i) => `<div class="ph ${cls}" data-v="${k}" style="flex:${flexOf(g, i)}"><img src="${esc(src)}" alt="${esc(alt)}" style="transform:${tfOf(view(g, k))}" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false"></div>`;
-  const pic = (g.img ? img(g.img, "box", g.name, "v1", 0) : "") + (g.img && g.img2 ? `<div class="split" title="ドラッグで境目を移動（ダブルクリックで元に戻す）"></div>` : "")
-    + (g.img2 ? img(g.img2, "play", g.name + "（中身・遊んでいるところ）", "v2", 1) : "")
+  const a = srcOf(g, "img"), b = srcOf(g, "img2");
+  const pic = (a ? img(a, "box", g.name, "v1", 0) : "") + (a && b ? `<div class="split" title="ドラッグで境目を移動（ダブルクリックで元に戻す）"></div>` : "")
+    + (b ? img(b, "play", g.name + "（中身・遊んでいるところ）", "v2", 1) : "")
     || `<div class="none">${esc(g.name)}</div>`;
   const chips1 = [g.players, g.time].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join("");
   const chips2 = (g.age ? `<span class="age">${esc(g.age)}</span>` : "") + (g.weight ? `<span class="w-${esc(g.weight)}">難易度：${esc(g.weight)}</span>` : "");
-  return `<article class="card${pending[g.name] || views[g.name] ? " changed" : ""}" data-name="${esc(g.name)}"><div class="pic">${pic}<div class="marks">${marks(g)}</div></div><div class="body">` +
+  return `<article class="card${touched(g.name) ? " changed" : ""}" data-name="${esc(g.name)}"><div class="pic">${pic}<div class="marks">${marks(g)}</div></div><div class="body">` +
     `<h2>${esc(g.name)}<a class="imgsearch" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(g.name + " ボードゲーム")}" target="_blank" rel="noopener noreferrer">画像検索</a></h2>` +
     (chips1 + chips2 ? `<div class="chips">${chips1}${chips2}</div>` : "") +
     (g.genre ? `<p class="genre">${esc(g.genre)}</p>` : "") +
     (g.note ? `<p class="note">${esc(g.note)}</p>` : "") +
+    devbar(g) +
     `<div class="checks">${checks}<button class="reset" type="button">リセット</button></div>` +
     (g.site ? `<a class="more" href="${esc(g.site)}" target="_blank" rel="noopener noreferrer">ゲーム詳細を見る →</a>` : "") +
     `</div></article>`;
@@ -537,7 +544,7 @@ function setView(art, g, k, val) {
   if (!Object.keys(v).length) delete views[g.name];
   try { localStorage.setItem(VKEY, JSON.stringify(views)); } catch {}
   art.querySelectorAll(".ph").forEach(p => { p.style.flex = flexOf(g, p.dataset.v === "v2" ? 1 : 0); p.firstChild.style.transform = tfOf(view(g, p.dataset.v)); });
-  art.classList.toggle("changed", !!(pending[g.name] || views[g.name]));
+  art.classList.toggle("changed", !!touched(g.name));
   renderBar();
 }
 const isDev = () => document.body.classList.contains("dev");
@@ -588,6 +595,8 @@ function changes() {
       for (const name of names) if (pending[name][k] === v) lines.push(`${label}${v ? "にする" : "を外す"}: ${name}`);
   for (const name of Object.keys(views).sort(collator.compare))
     lines.push(`表示を変える: ${name} ` + Object.entries(views[name]).map(([k, v]) => `${k}=${v == null ? "なし" : JSON.stringify(v)}`).join(" "));
+  for (const r of Object.values(shots).sort((x, y) => collator.compare(x.key, y.key)))
+    lines.push(`画像を変える: ${r.name} ${r.side === "img" ? "左" : "右"}（${LEVELS[r.lv][0]}px・画質${LEVELS[r.lv][1]}・${kb(r.blob)}）`);
   return lines;
 }
 
@@ -605,14 +614,18 @@ $("grid").addEventListener("change", e => {
   if (bit(e.target.checked) === bit(g[k])) delete p[k]; else p[k] = bit(e.target.checked);
   if (!Object.keys(p).length) delete pending[g.name];
   save();
-  art.classList.toggle("changed", !!(pending[g.name] || views[g.name]));
+  art.classList.toggle("changed", !!touched(g.name));
   art.querySelector(".marks").innerHTML = marks(g);
   renderTabs();
   renderBar();
 });
 
 $("copy").onclick = async () => {
-  const text = "ボードゲーム記録 ~/haruki/boardgames/index.html の GAMES を次のとおり直して（UPDATED も今日の日付に。「表示を変える」はその行の split・v1・v2 を書いた値にし、なしは項目を消す）。\n" + changes().join("\n");
+  const list = Object.values(shots);
+  const fname = `boardgames-images-${new Date().toISOString().slice(0, 19).replace(/\D/g, "")}.json`;
+  const text = "ボードゲーム記録 ~/haruki/boardgames/index.html の GAMES を次のとおり直して（UPDATED も今日の日付に。「表示を変える」はその行の split・v1・v2 を書いた値にし、なしは項目を消す）。\n"
+    + (list.length ? `「画像を変える」は、ダウンロードした ${fname} を tools/import-images.py で取り込んで、公開まで。\n` : "") + changes().join("\n");
+  if (list.length) exportShots(list, fname);
   try { await navigator.clipboard.writeText(text); $("copy").textContent = "コピーしました"; }
   catch {
     // クリップボードを使えないブラウザでは、表示した文字を選んで旧来の方法でコピーする（それも駄目なら手で長押しコピー）
@@ -627,21 +640,120 @@ const setDev = v => { document.body.classList.toggle("dev", v); $("dev").checked
 try { setDev(!!localStorage.getItem(DEV)); } catch {}
 $("dev").onchange = e => setDev(e.target.checked);
 
+// 画像の貼り付け（開発者モード）。元の画像と縮めた画像をブラウザ内（IndexedDB）に持ち、コピー時にファイルで書き出す。
+// 取り込んだあと開き直すと、GAMES の img/img2 が同じファイル名になった分は消える
+const LEVELS = [[240, 40], [300, 50], [360, 60], [480, 70], [640, 80], [960, 85]]; // [長辺px, 画質]
+const BASE = 2;
+const shots = {}, urls = {};
+const touched = name => pending[name] || views[name] || shots[name + "\nimg"] || shots[name + "\nimg2"];
+const srcOf = (g, side) => urls[g.name + "\n" + side] || g[side];
+const kb = blob => Math.max(1, Math.round(blob.size / 1024)) + "KB";
+const idb = new Promise((ok, ng) => {
+  const r = indexedDB.open("boardgames", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("shots");
+  r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error);
+});
+const store = async (mode, fn) => {
+  const db = await idb;
+  return new Promise((ok, ng) => { const t = db.transaction("shots", mode), q = fn(t.objectStore("shots")); t.oncomplete = () => ok(q.result); t.onerror = () => ng(t.error); });
+};
+async function encode(orig, lv) {
+  const bmp = await createImageBitmap(orig), [side, q] = LEVELS[lv];
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  const to = type => new Promise(ok => c.toBlob(ok, type, q / 100));
+  let blob = await to("image/webp");
+  if (blob.type !== "image/webp") blob = await to("image/jpeg"); // WebPを作れないブラウザ（Safariなど）
+  const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-1", await blob.arrayBuffer()))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  return { blob, file: `${hex}.${blob.type === "image/webp" ? "webp" : "jpg"}` };
+}
+function putShot(r) { if (urls[r.key]) URL.revokeObjectURL(urls[r.key]); shots[r.key] = r; urls[r.key] = URL.createObjectURL(r.blob); }
+function dropShots(name) {
+  for (const side of ["img", "img2"]) {
+    const key = name + "\n" + side;
+    if (!shots[key]) continue;
+    URL.revokeObjectURL(urls[key]); delete shots[key]; delete urls[key];
+    store("readwrite", s => s.delete(key)).catch(() => {});
+  }
+}
+function refreshCard(g) {
+  const art = [...document.querySelectorAll(".card")].find(a => a.dataset.name === g.name);
+  if (art) art.outerHTML = card(g);
+  renderBar();
+}
+async function setShot(g, side, orig, lv) {
+  try {
+    const { blob, file } = await encode(orig, lv), key = g.name + "\n" + side;
+    const r = { key, name: g.name, side, orig, lv, blob, file };
+    await store("readwrite", s => s.put(r, key));
+    putShot(r); refreshCard(g);
+  } catch (err) { alert("画像を読み込めませんでした: " + err.message); }
+}
+const devbar = g => `<div class="devbar">` + [["img", "左"], ["img2", "右"]].map(([side, label]) => {
+  const r = shots[g.name + "\n" + side];
+  return `<span>${label}<button type="button" data-paste="${side}">貼る</button>` + (r ?
+    `<button type="button" data-q="${side}" data-d="-1"${r.lv ? "" : " disabled"}>画質−</button><button type="button" data-q="${side}" data-d="1"${r.lv < LEVELS.length - 1 ? "" : " disabled"}>画質＋</button>${LEVELS[r.lv][0]}px・${kb(r.blob)}` : "") + `</span>`;
+}).join("") + `</div>`;
+// 「貼る」: クリップボードを直接読む。読めないブラウザでは次の ⌘V（貼り付け）を待つ
+let pasteTo = null;
+async function pasteInto(g, side, btn) {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const t = item.types.find(t => t.startsWith("image/"));
+      if (t) return setShot(g, side, await item.getType(t), BASE);
+    }
+    alert("クリップボードに画像がありません");
+  } catch { pasteTo = { g, side }; btn.textContent = "⌘Vで貼る"; }
+}
+document.addEventListener("paste", e => {
+  const f = [...e.clipboardData.files].find(f => f.type.startsWith("image/"));
+  if (!pasteTo || !f) return;
+  e.preventDefault();
+  const { g, side } = pasteTo; pasteTo = null;
+  setShot(g, side, f, BASE);
+});
+const b64 = async blob => {
+  const u = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+async function exportShots(list, fname) {
+  const out = [];
+  for (const r of list) out.push({ name: r.name, side: r.side, file: r.file, level: LEVELS[r.lv], data: await b64(r.blob), origType: r.orig.type, orig: await b64(r.orig) });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ shots: out })], { type: "application/json" }));
+  a.download = fname; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+store("readonly", s => s.getAll()).then(all => {
+  for (const r of all) {
+    const g = byName.get(r.name);
+    if (!g || g[r.side] === "img/" + r.file) store("readwrite", s => s.delete(r.key)); else putShot(r);
+  }
+  if (all.length) { renderGrid(); renderBar(); }
+}).catch(() => {});
+
 // リセット: まだAIに渡していない変更（チェックと画像の見え方）を消す
 function forget(name) {
-  delete pending[name]; delete views[name]; save();
+  delete pending[name]; delete views[name]; save(); dropShots(name);
   try { localStorage.setItem(VKEY, JSON.stringify(views)); } catch {}
 }
 $("grid").addEventListener("click", e => {
+  const art = e.target.closest(".card"), g = art && byName.get(art.dataset.name);
+  const pb = e.target.closest("[data-paste]"), qb = e.target.closest("[data-q]");
+  if (pb) return pasteInto(g, pb.dataset.paste, pb);
+  if (qb) { const r = shots[g.name + "\n" + qb.dataset.q]; return setShot(g, r.side, r.orig, r.lv + +qb.dataset.d); }
   if (!e.target.closest(".reset")) return;
-  const art = e.target.closest(".card"), g = byName.get(art.dataset.name);
   forget(g.name);
   art.outerHTML = card(g);
   renderTabs(); renderBar();
 });
 $("resetAll").onclick = () => {
   if (!confirm(`変更${changes().length}件をすべて消します。よろしいですか？`)) return;
-  Object.keys(pending).concat(Object.keys(views)).forEach(forget);
+  Object.keys(pending).concat(Object.keys(views), Object.values(shots).map(r => r.name)).forEach(forget);
   renderTabs(); renderGrid(); renderBar();
 };
 
