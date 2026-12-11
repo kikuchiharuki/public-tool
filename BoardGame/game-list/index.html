@@ -65,6 +65,10 @@
   .card.changed { box-shadow:0 0 0 2px var(--link); }
   #bar { position:fixed; left:0; right:0; bottom:0; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); background:var(--fg); display:flex; flex-direction:column; align-items:center; gap:8px; }
   #bar[hidden] { display:none; }
+  #bar .btns { display:flex; gap:10px; }
+  #bar #resetAll { background:none; color:#fff; border:1px solid #fff; }
+  .reset { display:none; margin-left:auto; font:inherit; font-size:.78rem; padding:1px 10px; border:1px solid var(--link); border-radius:6px; background:none; color:var(--link); cursor:pointer; }
+  .card.changed .reset { display:block; }
   #bar button { font:inherit; font-weight:700; padding:8px 20px; border:0; border-radius:10px; background:#fff; color:var(--fg); cursor:pointer; }
   #out { width:100%; max-width:640px; height:9em; font:inherit; font-size:.85rem; }
 </style>
@@ -81,7 +85,7 @@
   <div id="grid"></div>
   <p id="empty" hidden>当てはまるゲームはありません。</p>
 </main>
-<div id="bar" hidden><button id="copy"></button><textarea id="out" readonly hidden aria-label="AIに渡すテキスト"></textarea></div>
+<div id="bar" hidden><div class="btns"><button id="copy"></button><button id="resetAll">変更をすべてリセット</button></div><textarea id="out" readonly hidden aria-label="AIに渡すテキスト"></textarea></div>
 <script>
 // 更新日（記録を変えたら書き換える）
 const UPDATED = "2026-12-11";
@@ -475,8 +479,8 @@ function card(g) {
     (chips1 + chips2 ? `<div class="chips">${chips1}${chips2}</div>` : "") +
     (g.genre ? `<p class="genre">${esc(g.genre)}</p>` : "") +
     (g.note ? `<p class="note">${esc(g.note)}</p>` : "") +
-    `<div class="checks">${checks}</div>` +
-    (g.url ? `<a class="more" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">ゲーム詳細を見る →</a>` : "") +
+    `<div class="checks">${checks}<button class="reset" type="button">リセット</button></div>` +
+    (g.site ? `<a class="more" href="${esc(g.site)}" target="_blank" rel="noopener noreferrer">ゲーム詳細を見る →</a>` : "") +
     `</div></article>`;
 }
 
@@ -622,6 +626,24 @@ const DEV = "boardgames-dev";
 const setDev = v => { document.body.classList.toggle("dev", v); $("dev").checked = v; try { localStorage.setItem(DEV, v ? "1" : ""); } catch {} };
 try { setDev(!!localStorage.getItem(DEV)); } catch {}
 $("dev").onchange = e => setDev(e.target.checked);
+
+// リセット: まだAIに渡していない変更（チェックと画像の見え方）を消す
+function forget(name) {
+  delete pending[name]; delete views[name]; save();
+  try { localStorage.setItem(VKEY, JSON.stringify(views)); } catch {}
+}
+$("grid").addEventListener("click", e => {
+  if (!e.target.closest(".reset")) return;
+  const art = e.target.closest(".card"), g = byName.get(art.dataset.name);
+  forget(g.name);
+  art.outerHTML = card(g);
+  renderTabs(); renderBar();
+});
+$("resetAll").onclick = () => {
+  if (!confirm(`変更${changes().length}件をすべて消します。よろしいですか？`)) return;
+  Object.keys(pending).concat(Object.keys(views)).forEach(forget);
+  renderTabs(); renderGrid(); renderBar();
+};
 
 $("q").addEventListener("input", renderGrid);
 renderTabs();
