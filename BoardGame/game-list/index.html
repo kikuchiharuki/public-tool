@@ -407,6 +407,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const norm = s => (s || "").normalize("NFKC").toLowerCase();
 const collator = new Intl.Collator("ja");
 const sorted = [...GAMES].sort((a, b) => collator.compare(a.name, b.name));
+// 並び順: 開いたときはランダム。「ランダム」を押すたびに並べ直す
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shuffled = shuffle([...GAMES]);
+const ORDERS = ["ランダム", "名前順"];
+let order = 0;
 // 人数: "2-4人" "2人" "3人-"（上限なし）から、その人数で遊べるか
 const fits = (g, n) => { const m = /^(\d+)(?:人)?(-)?(\d+)?/.exec(g.players || ""); if (!m) return false; const lo = +m[1], hi = m[3] ? +m[3] : m[2] ? 99 : lo; return lo <= n && n <= hi; };
 // 絞り込みの段。各段の先頭は「絞らない」。段どうしは組み合わせて絞る
@@ -467,16 +472,21 @@ function renderTabs() {
   $("tabs").innerHTML = ROWS.map(([title, opts], r) =>
     `<div class="frow"><span class="flabel">${title}</span><div class="seg" role="group" aria-label="${title}">` +
     opts.map(([label], i) => `<button data-r="${r}" data-i="${i}" aria-pressed="${i === sel[r]}">${label}</button>`).join("") +
-    `</div></div>`).join("");
+    `</div></div>`).join("") +
+    `<div class="frow"><span class="flabel">並び順</span><div class="seg" role="group" aria-label="並び順">` +
+    ORDERS.map((label, i) => `<button data-o="${i}" aria-pressed="${i === order}">${label}</button>`).join("") +
+    `</div></div>`;
 }
 $("tabs").addEventListener("click", e => {
+  const o = e.target.closest("button[data-o]");
+  if (o) { order = +o.dataset.o; if (!order) shuffle(shuffled); renderTabs(); return renderGrid(); }
   const b = e.target.closest("button[data-r]"); if (!b) return;
   sel[b.dataset.r] = +b.dataset.i; renderTabs(); renderGrid();
 });
 
 function renderGrid() {
   const q = norm($("q").value.trim());
-  const list = sorted.filter(g => passes(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
+  const list = (order ? sorted : shuffled).filter(g => passes(g) && (!q || norm(g.name).includes(q) || norm(g.genre).includes(q)));
   $("grid").innerHTML = list.map(card).join("");
   $("empty").hidden = list.length > 0;
   $("count").textContent = `${list.length}件`;
