@@ -32,8 +32,12 @@
   @media (min-width:700px) { #grid { grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:18px; } }
   .card { display:flex; flex-direction:column; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(60,45,20,.1), 0 6px 18px rgba(60,45,20,.06); }
   .pic { position:relative; height:170px; background:var(--img); display:flex; gap:2px; }
-  .pic img { flex:2; min-width:0; height:100%; object-fit:contain; background:var(--img); }
-  .pic img.play { flex:3; object-fit:cover; }
+  .pic .ph { flex:2; min-width:0; height:100%; overflow:hidden; background:var(--img); }
+  .ph img { display:block; width:100%; height:100%; object-fit:contain; }
+  .ph.play img { object-fit:cover; }
+  .split { display:none; flex:none; width:8px; margin:0 -5px; z-index:2; cursor:col-resize; touch-action:none; background:rgba(179,84,30,.7); }
+  body.dev .split { display:block; }
+  body.dev .ph { cursor:grab; touch-action:none; }
   .pic .none { flex:1; align-self:center; padding:12px; color:var(--muted); font-size:.85rem; text-align:center; }
   .marks { position:absolute; top:8px; left:8px; display:flex; gap:4px; }
   .marks span { font-size:.72rem; font-weight:700; color:#fff; padding:1px 8px; border-radius:999px; }
@@ -460,12 +464,13 @@ const marks = g => KINDS.map(([k, label]) => on(g, k) ? `<span class="${k}">${k 
 
 function card(g) {
   const checks = KINDS.map(([k, label]) => `<label><input type="checkbox" data-k="${k}"${on(g, k) ? " checked" : ""}>${label}</label>`).join("");
-  const img = (src, cls, alt) => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
-  const pic = (g.img ? img(g.img, "box", g.name) : "") + (g.img2 ? img(g.img2, "play", g.name + "（中身・遊んでいるところ）") : "")
+  const img = (src, cls, alt, k, i) => `<div class="ph ${cls}" data-v="${k}" style="flex:${flexOf(g, i)}"><img src="${esc(src)}" alt="${esc(alt)}" style="transform:${tfOf(view(g, k))}" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false"></div>`;
+  const pic = (g.img ? img(g.img, "box", g.name, "v1", 0) : "") + (g.img && g.img2 ? `<div class="split" title="ドラッグで境目を移動（ダブルクリックで元に戻す）"></div>` : "")
+    + (g.img2 ? img(g.img2, "play", g.name + "（中身・遊んでいるところ）", "v2", 1) : "")
     || `<div class="none">${esc(g.name)}</div>`;
   const chips1 = [g.players, g.time].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join("");
   const chips2 = (g.age ? `<span class="age">${esc(g.age)}</span>` : "") + (g.weight ? `<span class="w-${esc(g.weight)}">難易度：${esc(g.weight)}</span>` : "");
-  return `<article class="card${pending[g.name] ? " changed" : ""}" data-name="${esc(g.name)}"><div class="pic">${pic}<div class="marks">${marks(g)}</div></div><div class="body">` +
+  return `<article class="card${pending[g.name] || views[g.name] ? " changed" : ""}" data-name="${esc(g.name)}"><div class="pic">${pic}<div class="marks">${marks(g)}</div></div><div class="body">` +
     `<h2>${esc(g.name)}<a class="imgsearch" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(g.name + " ボードゲーム")}" target="_blank" rel="noopener noreferrer">画像検索</a></h2>` +
     (chips1 ? `<div class="chips">${chips1}</div>` : "") +
     (chips2 ? `<div class="chips">${chips2}</div>` : "") +
@@ -503,18 +508,83 @@ function renderGrid() {
 // 画像が読めないときは名前を出す（公式ページの画像が消えたり、直リンクを断られたりする）
 $("grid").addEventListener("error", e => {
   if (e.target.tagName !== "IMG") return;
-  if (e.target.parentNode.querySelectorAll("img").length > 1) return e.target.remove();
+  const ph = e.target.closest(".ph"), pic = ph.parentNode;
+  if (pic.querySelectorAll(".ph").length > 1) { pic.querySelector(".split")?.remove(); return ph.remove(); }
   const div = document.createElement("div");
   div.className = "none";
   div.textContent = e.target.closest(".card").dataset.name;
-  e.target.replaceWith(div);
+  ph.replaceWith(div);
 }, true);
+// 開発者モードで直した画像の見え方。split=左の画像の幅(%)、v1/v2=左/右の画像の [倍率, 横のずれ%, 縦のずれ%]。null=既定に戻す。GAMES と同じになった分は開き直すと消える
+const VKEY = "boardgames-view";
+let views;
+try { views = JSON.parse(localStorage.getItem(VKEY)) || {}; } catch { views = {}; }
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+for (const [name, v] of Object.entries(views)) {
+  const g = byName.get(name);
+  for (const k in v) if (!g || same(g[k], v[k])) delete v[k];
+  if (!Object.keys(v).length) delete views[name];
+}
+function view(g, k) { const v = views[g.name]; return v && k in v ? v[k] : g[k]; }
+function flexOf(g, i) { const s = view(g, "split") ?? 40; return i ? 100 - s : s; }
+function tfOf(v) { return v ? `translate(${v[1]}%,${v[2]}%) scale(${v[0]})` : "none"; }
+function setView(art, g, k, val) {
+  const v = views[g.name] ||= {};
+  if (same(val, g[k])) delete v[k]; else v[k] = val;
+  if (!Object.keys(v).length) delete views[g.name];
+  try { localStorage.setItem(VKEY, JSON.stringify(views)); } catch {}
+  art.querySelectorAll(".ph").forEach(p => { p.style.flex = flexOf(g, p.dataset.v === "v2" ? 1 : 0); p.firstChild.style.transform = tfOf(view(g, p.dataset.v)); });
+  art.classList.toggle("changed", !!(pending[g.name] || views[g.name]));
+  renderBar();
+}
+const isDev = () => document.body.classList.contains("dev");
+const r1 = n => Math.round(n * 10) / 10;
+// ドラッグ: 境目なら左右の幅、画像なら位置。ホイールで拡大縮小。ダブルクリックで元に戻す
+let drag = null;
+$("grid").addEventListener("pointerdown", e => {
+  if (!isDev() || e.button) return;
+  const sp = e.target.closest(".split"), ph = e.target.closest(".ph");
+  if (!sp && !ph) return;
+  const art = e.target.closest(".card"), g = byName.get(art.dataset.name);
+  e.preventDefault();
+  e.target.setPointerCapture(e.pointerId);
+  drag = { art, g, sp, ph, x: e.clientX, y: e.clientY, v: ph && (view(g, ph.dataset.v) || [1, 0, 0]) };
+});
+$("grid").addEventListener("pointermove", e => {
+  if (!drag) return;
+  const { art, g, sp, ph, v } = drag;
+  if (sp) {
+    const r = art.querySelector(".pic").getBoundingClientRect();
+    return setView(art, g, "split", Math.min(85, Math.max(15, Math.round((e.clientX - r.left) / r.width * 100))));
+  }
+  setView(art, g, ph.dataset.v, [v[0], r1(v[1] + (e.clientX - drag.x) / ph.clientWidth * 100), r1(v[2] + (e.clientY - drag.y) / ph.clientHeight * 100)]);
+});
+const endDrag = () => { drag = null; };
+$("grid").addEventListener("pointerup", endDrag);
+$("grid").addEventListener("pointercancel", endDrag);
+$("grid").addEventListener("wheel", e => {
+  const ph = isDev() && e.target.closest(".ph");
+  if (!ph) return;
+  e.preventDefault();
+  const art = ph.closest(".card"), g = byName.get(art.dataset.name), v = view(g, ph.dataset.v) || [1, 0, 0];
+  setView(art, g, ph.dataset.v, [Math.min(5, Math.max(0.3, Math.round(v[0] * Math.exp(-e.deltaY * 0.002) * 100) / 100)), v[1], v[2]]);
+}, { passive: false });
+$("grid").addEventListener("dblclick", e => {
+  if (!isDev()) return;
+  const sp = e.target.closest(".split"), ph = e.target.closest(".ph");
+  if (!sp && !ph) return;
+  const art = e.target.closest(".card");
+  setView(art, byName.get(art.dataset.name), sp ? "split" : ph.dataset.v, null);
+});
+
 function changes() {
   const lines = [];
   const names = Object.keys(pending).sort(collator.compare);
   for (const [k, , label] of KINDS)
     for (const v of [1, 0])
       for (const name of names) if (pending[name][k] === v) lines.push(`${label}${v ? "にする" : "を外す"}: ${name}`);
+  for (const name of Object.keys(views).sort(collator.compare))
+    lines.push(`表示を変える: ${name} ` + Object.entries(views[name]).map(([k, v]) => `${k}=${v == null ? "なし" : JSON.stringify(v)}`).join(" "));
   return lines;
 }
 
@@ -532,14 +602,14 @@ $("grid").addEventListener("change", e => {
   if (bit(e.target.checked) === bit(g[k])) delete p[k]; else p[k] = bit(e.target.checked);
   if (!Object.keys(p).length) delete pending[g.name];
   save();
-  art.classList.toggle("changed", !!pending[g.name]);
+  art.classList.toggle("changed", !!(pending[g.name] || views[g.name]));
   art.querySelector(".marks").innerHTML = marks(g);
   renderTabs();
   renderBar();
 });
 
 $("copy").onclick = async () => {
-  const text = "ボードゲーム記録 ~/haruki/boardgames/index.html の GAMES を次のとおり直して（UPDATED も今日の日付に）。\n" + changes().join("\n");
+  const text = "ボードゲーム記録 ~/haruki/boardgames/index.html の GAMES を次のとおり直して（UPDATED も今日の日付に。「表示を変える」はその行の split・v1・v2 を書いた値にし、なしは項目を消す）。\n" + changes().join("\n");
   try { await navigator.clipboard.writeText(text); $("copy").textContent = "コピーしました"; }
   catch {
     // クリップボードを使えないブラウザでは、表示した文字を選んで旧来の方法でコピーする（それも駄目なら手で長押しコピー）
