@@ -58,6 +58,8 @@
   .box p{margin:0 0 10px;color:var(--soft)}
   .box ul,.box ol{margin:0 0 10px;padding-left:1.3em;color:var(--soft)}
   .box li{margin-bottom:6px}
+  .flow{display:block;width:100%;height:auto;margin:6px 0 14px;font-family:inherit}
+  .flow text{text-anchor:middle;font-size:15px;font-weight:700}
   .box li::marker{color:var(--sub)}
   strong{color:var(--h);font-weight:700}
   .pair{display:grid;gap:12px;margin-bottom:12px}
@@ -129,14 +131,29 @@
 <h2>手番</h2>
 <div class="box">
   <h3>手番にすること</h3>
-  <p>時計回りに進める。次の3つからどれか1つを選ぶ。<strong>パスはない</strong>。</p>
+  <p>時計回りに進める。手番では、次のどちらかをする。</p>
   <ul>
-    <li>カードを1枚引くだけ</li>
-    <li>カードを1枚出す</li>
-    <li>カードを1枚引いてから、1枚出す（引いたカード以外でもよい）</li>
+    <li><b>出す</b>：手札から1枚出す。出す前に、山札から1枚引いてもよい。</li>
+    <li><b>パス</b>：山札から1枚引いて、何も出さずに手番を終える。</li>
   </ul>
-  <p>出したカードの能力の処理が終わったら、手番は自動的に終わる。出したあとに引くことはできない。</p>
-  <p>「出せない」と言う必要はない。出せるカードを持っていても、引くだけで終えてよい。</p>
+  <svg class="flow" viewBox="0 0 400 214" role="img" aria-label="手番の流れ。そのまま1枚出すか、山札から1枚引いてから1枚出すかパスする。引かずにパスはできない。">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--sub)"/></marker></defs>
+    <g stroke="var(--sub)" stroke-width="2" fill="none" marker-end="url(#ah)">
+      <path d="M150 24H214"/><path d="M75 48V148"/><path d="M310 48V148"/><path d="M250 48L146 148"/>
+    </g>
+    <rect x="0" y="0" width="150" height="48" rx="12" fill="rgba(255,255,255,.08)"/>
+    <text x="75" y="30" fill="var(--soft)">自分の手番</text>
+    <rect x="220" y="0" width="180" height="48" rx="12" fill="rgba(255,255,255,.08)"/>
+    <text x="310" y="30" fill="var(--soft)">山札から1枚引く</text>
+    <rect x="0" y="154" width="150" height="60" rx="12" fill="color-mix(in srgb,var(--h) 22%,transparent)"/>
+    <text x="75" y="190" fill="var(--ink)" style="font-size:18px;font-weight:800">1枚出す</text>
+    <rect x="220" y="154" width="180" height="60" rx="12" fill="rgba(255,255,255,.08)"/>
+    <text x="310" y="182" fill="var(--ink)" style="font-size:18px;font-weight:800">パス</text>
+    <text x="310" y="203" fill="var(--sub)" style="font-size:12px;font-weight:500">出さずに終わる</text>
+  </svg>
+  <p>引いたあとで、出すかパスするかを決めてよい。出すのは引いたカードでなくてもよい。出したあとに引くことはできない。</p>
+  <p>出したカードの能力の処理が終わったら、手番は自動的に終わる。</p>
+  <p>出せるカードがあってもパスしてよい。「パス」とだけ言えばよい。</p>
 </div>
 <div class="box">
   <h3>出せるカード</h3>
